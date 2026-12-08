@@ -1,14 +1,24 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title>pinterest board</title>
-    <script src="main.js?nocache=5"></script>
-    <meta content="text/html;charset=utf-8" http-equiv="Content-Type" />
-    <meta content="utf-8" http-equiv="encoding" />
+    <title>Pinterest board</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
+
     <style>
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+        padding: 0;
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+
       body > span {
         width: 100% !important;
         height: 100% !important;
@@ -23,61 +33,126 @@
       * {
         border: none !important;
       }
+
+      /*
+       * Transparency is enabled conditionally by the script below.
+       * These rules are injected only when transparent=1 is present.
+       */
     </style>
+
+    <script src="main.js?nocache=6"></script>
   </head>
+
   <body>
-    <a data-pin-do="embedBoard" data-pin-board-width="400" data-pin-scale-height="240" data-pin-scale-width="80" href="https://www.pinterest.at/pet1999/etc/wip-insp/"></a>
-    <script type="text/javascript" async defer src="//assets.pinterest.com/js/pinit.js"></script>
+    <a
+      data-pin-do="embedBoard"
+      data-pin-board-width="400"
+      data-pin-scale-height="240"
+      data-pin-scale-width="80"
+      href="https://www.pinterest.com/"
+    ></a>
+
     <script>
-      const link = findGetParameter("link");
-      const hideHeader = findGetParameter("hideHeader") || false;
-      const hideFooter = findGetParameter("hideFooter") || false;
-      const transparent = findGetParameter("transparent") || false;
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        const link = params.get("link");
+        const hideHeader = params.get("hideHeader") === "1";
+        const hideFooter = params.get("hideFooter") === "1";
+        const transparent = params.get("transparent") === "1";
 
-      if (link) {
-        document.querySelector('[data-pin-do="embedBoard"]').setAttribute("href", "https://www.pinterest.at/" + link);
-      }
+        const boardLink = document.querySelector('[data-pin-do="embedBoard"]');
 
-      if (hideHeader == "1") {
-        var styleSheet = document.createElement("style");
-        styleSheet.innerText = `
-		    body > span > span[data-pin-log="embed_grid"]:first-child {
-		        display: none !important;
-		      }
-			  
-			 body > *:first-child { padding-top: 10px; } `;
-        document.head.appendChild(styleSheet);
-      }
+        if (link && boardLink) {
+          // Keep the existing account/board path format used by Notion embeds.
+          boardLink.href = "https://www.pinterest.com/" + link.replace(/^\/+/, "");
+        }
 
-      if (hideFooter == "1") {
-        var styleSheet = document.createElement("style");
-        styleSheet.innerText = `
-		    body > span > span[data-pin-log="embed_user_ft"]:last-child {
-		        display: none !important;
-		      }
-			 	 body > *:first-child { padding-bottom: 10px; }   `;
-        document.head.appendChild(styleSheet);
-      }
+        const addStyle = (css, id) => {
+          if (document.getElementById(id)) return;
+          const style = document.createElement("style");
+          style.id = id;
+          style.textContent = css;
+          document.head.appendChild(style);
+        };
 
-      if (transparent == "1") {
-        var styleSheet = document.createElement("style");
-        styleSheet.innerText = `
-			 body > *:first-child { background: transparent !important; } `;
-        document.head.appendChild(styleSheet);
-      }
+        if (hideHeader) {
+          addStyle(
+            `
+              body > span > span[data-pin-log="embed_grid"]:first-child {
+                display: none !important;
+              }
+              body > *:first-child {
+                padding-top: 10px;
+              }
+            `,
+            "hide-pinterest-header"
+          );
+        }
 
-      function findGetParameter(parameterName) {
-        var result = null,
-          tmp = [];
-        location.search
-          .substr(1)
-          .split("&")
-          .forEach(function (item) {
-            tmp = item.split("=");
-            if (tmp[0] === parameterName) result = decodeURIComponent(tmp[1]);
+        if (hideFooter) {
+          addStyle(
+            `
+              body > span > span[data-pin-log="embed_user_ft"]:last-child {
+                display: none !important;
+              }
+              body > *:first-child {
+                padding-bottom: 10px;
+              }
+            `,
+            "hide-pinterest-footer"
+          );
+        }
+
+        if (transparent) {
+          addStyle(
+            `
+              html,
+              body,
+              body > *,
+              body > * *,
+              [data-pin-log],
+              [data-pin-log] *,
+              [class*="_bd"],
+              [class*="_bd"] * {
+                background: transparent !important;
+                background-color: transparent !important;
+                box-shadow: none !important;
+              }
+            `,
+            "transparent-pinterest-background"
+          );
+
+          // Pinterest inserts its widget after this page loads. Re-apply the
+          // transparent class to newly-created same-document widget elements.
+          const makeTransparent = (root) => {
+            if (!(root instanceof Element)) return;
+            root.style.setProperty("background", "transparent", "important");
+            root.style.setProperty("background-color", "transparent", "important");
+            root.style.setProperty("box-shadow", "none", "important");
+            root.querySelectorAll("*").forEach((element) => {
+              element.style.setProperty("background", "transparent", "important");
+              element.style.setProperty("background-color", "transparent", "important");
+              element.style.setProperty("box-shadow", "none", "important");
+            });
+          };
+
+          const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+              mutation.addedNodes.forEach(makeTransparent);
+            });
           });
-        return result;
-      }
+
+          observer.observe(document.body, { childList: true, subtree: true });
+          makeTransparent(document.body);
+        }
+
+        // Load Pinterest's embed script after the board URL and options are set.
+        const pinterestScript = document.createElement("script");
+        pinterestScript.async = true;
+        pinterestScript.defer = true;
+        pinterestScript.src = "https://assets.pinterest.com/js/pinit.js";
+        document.body.appendChild(pinterestScript);
+      })();
     </script>
   </body>
 </html>
